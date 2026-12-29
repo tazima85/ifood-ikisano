@@ -254,6 +254,7 @@
     <div id="aba-cardapio" class="aba-conteudo" style="display:none;">
       <div class="cartao">
         <div class="secao-titulo">Produtos pausados por loja</div>
+        <p class="resultado-vazio" id="cardapio-ultima-atualizacao">Última atualização: —</p>
         <p class="resultado-vazio">
           Checado automaticamente nos horários de pico (mesmas janelas da aba
           "Painel"). Linhas destacadas em vermelho estão com mais de 25% dos
@@ -1285,11 +1286,25 @@
 
   // --- Aba Cardápio: % de produtos pausados por loja (checagem automática) ---
 
+  // Formata um timestamp real (UTC, ex.: "atualizado_em") no fuso
+  // America/Sao_Paulo — diferente de formatarDataHora, que trata os
+  // horários (sem fuso confiável) devolvidos pela API de pausas do iFood.
+  function formatarDataHoraAtualizacao(iso) {
+    if (!iso) return '—';
+    return new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date(iso));
+  }
+
   function carregarCardapio() {
     var corpo = elemento('corpo-tabela-cardapio');
     var vazio = elemento('tabela-cardapio-vazia');
+    var ultimaAtualizacao = elemento('cardapio-ultima-atualizacao');
     corpo.innerHTML = '';
     vazio.style.display = 'none';
+    ultimaAtualizacao.textContent = 'Última atualização: —';
 
     chamarAcao('listar-cardapio', {}).then(function (resultado) {
       var dados = null;
@@ -1303,6 +1318,11 @@
         vazio.style.display = 'block';
         return;
       }
+
+      var maisRecente = dados.lojas.reduce(function (acc, loja) {
+        return (!acc || loja.atualizado_em > acc) ? loja.atualizado_em : acc;
+      }, null);
+      ultimaAtualizacao.textContent = 'Última atualização: ' + formatarDataHoraAtualizacao(maisRecente);
 
       dados.lojas.forEach(function (loja) {
         var linha = document.createElement('tr');
